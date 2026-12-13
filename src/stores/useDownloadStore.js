@@ -233,6 +233,8 @@ export const useDownloadStore = defineStore('download', () => {
             status: 'Pending',
             saved: false,
             skipped: false,
+            progress: 0,
+            stage: '',
             error: ''
           }
         }
@@ -243,6 +245,8 @@ export const useDownloadStore = defineStore('download', () => {
             status: 'Pending',
             saved: false,
             skipped: false,
+            progress: 0,
+            stage: '',
             error: ''
           }
         }
@@ -264,6 +268,8 @@ export const useDownloadStore = defineStore('download', () => {
                 status: 'Skipped',
                 saved: true,
                 skipped: true,
+                progress: 100,
+                stage: '',
                 error: ''
               }
               skippedCount++
@@ -393,7 +399,18 @@ export const useDownloadStore = defineStore('download', () => {
               const fileData = await downloadTrackBlob(
                 created.jobId,
                 item.id,
-                `${item.artist} - ${item.title}`
+                `${item.artist} - ${item.title}`,
+                (ratio) => {
+                  if (isCancelling.value) return
+                  trackStates.value[item.id] = {
+                    status: 'Completed',
+                    saved: false,
+                    skipped: false,
+                    progress: Math.min(99, 92 + Math.round(ratio * 7)),
+                    stage: 'Guardando en tu carpeta...',
+                    error: ''
+                  }
+                }
               )
 
               if (targetSubdir) {
@@ -416,6 +433,8 @@ export const useDownloadStore = defineStore('download', () => {
                 status: 'Saved',
                 saved: true,
                 skipped: false,
+                progress: 100,
+                stage: '',
                 error: ''
               }
               newlySavedCount++
@@ -536,6 +555,8 @@ export const useDownloadStore = defineStore('download', () => {
           status: 'Cancelled',
           saved: false,
           skipped: false,
+          progress: 0,
+          stage: '',
           error: ''
         }
       }
@@ -595,7 +616,7 @@ export const useDownloadStore = defineStore('download', () => {
         continue
       }
 
-      await wait(1500)
+      await wait(1000)
     }
   }
 
@@ -608,6 +629,8 @@ export const useDownloadStore = defineStore('download', () => {
         status: item.status,
         saved: false,
         skipped: false,
+        progress: item.progressPercent || 0,
+        stage: item.stageText || '',
         error: item.errorMessage || ''
       }
     }

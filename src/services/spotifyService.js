@@ -30,10 +30,22 @@ export async function getDownloadJobStatus(jobId) {
 /**
  * Descarga el archivo de audio binario de una canción ya procesada.
  */
-export async function downloadTrackBlob(jobId, trackId, fallbackTitle) {
+export async function downloadTrackBlob(
+  jobId,
+  trackId,
+  fallbackTitle,
+  onProgress = null
+) {
   const response = await apiClient.get(
     `/api/downloads/jobs/${jobId}/tracks/${trackId}/file`,
-    { responseType: 'blob' }
+    {
+      responseType: 'blob',
+      onDownloadProgress: (progressEvent) => {
+        if (typeof onProgress === 'function' && progressEvent.total > 0) {
+          onProgress(Math.min(1, progressEvent.loaded / progressEvent.total))
+        }
+      }
+    }
   )
 
   const fileName = extractFileName(

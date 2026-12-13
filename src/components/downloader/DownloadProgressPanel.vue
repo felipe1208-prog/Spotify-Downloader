@@ -74,12 +74,22 @@ const batchLabel = computed(() => {
   return `Capa ${props.currentBatch} de ${props.totalBatches}`
 })
 
+function isTrackActive(state) {
+  if (!state || state.saved) return false
+  return state.status === 'Downloading' || state.status === 'Completed'
+}
+
+function getTrackProgress(state) {
+  const value = Number(state?.progress || 0)
+  return Math.min(100, Math.max(5, value))
+}
+
 function getStateLabel(state) {
   if (!state) return 'En espera'
   if (state.skipped) return 'Ya existía'
   if (state.saved) return 'Guardada'
-  if (state.status === 'Downloading') return 'Descargando...'
-  if (state.status === 'Completed') return 'Lista para guardar'
+  if (state.status === 'Downloading') return state.stage || 'Descargando...'
+  if (state.status === 'Completed') return state.stage || 'Lista para guardar'
   if (state.status === 'Failed') return 'No disponible'
   if (state.status === 'Cancelled') return 'Cancelada'
   return 'En espera'
@@ -132,38 +142,56 @@ function getStateLabel(state) {
       <li
         v-for="track in tracks"
         :key="track.id"
-        class="flex items-center justify-between gap-3 px-4 py-3"
+        class="px-4 py-3"
       >
-        <div class="min-w-0 flex-1">
-          <p class="font-medium text-sm text-[#1F2421] dark:text-[#EDEFEB] truncate">
-            {{ track.title }}
-          </p>
-          <p class="text-description !text-xs truncate">
-            {{ track.artist }}
-          </p>
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium text-sm text-[#1F2421] dark:text-[#EDEFEB] truncate">
+              {{ track.title }}
+            </p>
+            <p class="text-description !text-xs truncate">
+              {{ track.artist }}
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <CheckCircle2
+              v-if="trackStates[track.id]?.saved"
+              class="w-4 h-4 text-[#1D7A4E] dark:text-[#7FD1A6]"
+            />
+            <XCircle
+              v-else-if="trackStates[track.id]?.status === 'Failed' || trackStates[track.id]?.status === 'Cancelled'"
+              class="w-4 h-4 text-[#B93838] dark:text-[#F4B4B4]"
+            />
+            <Loader2
+              v-else-if="
+                trackStates[track.id]?.status === 'Downloading' ||
+                trackStates[track.id]?.status === 'Completed'
+              "
+              class="w-4 h-4 text-[#1D7A4E] dark:text-[#7FD1A6] animate-spin"
+            />
+            <Clock v-else class="w-4 h-4 text-[#7D8781] dark:text-[#7E8A84]" />
+
+            <span class="text-description !text-xs sm:!text-sm">
+              {{ getStateLabel(trackStates[track.id]) }}
+            </span>
+            <span
+              v-if="isTrackActive(trackStates[track.id])"
+              class="text-description !text-xs tabular-nums font-semibold"
+            >
+              {{ getTrackProgress(trackStates[track.id]) }}%
+            </span>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
-          <CheckCircle2
-            v-if="trackStates[track.id]?.saved"
-            class="w-4 h-4 text-[#1D7A4E] dark:text-[#7FD1A6]"
+        <div
+          v-if="isTrackActive(trackStates[track.id])"
+          class="w-full h-1.5 rounded-full bg-[#EFECE6] dark:bg-[#252D33] overflow-hidden mt-2"
+        >
+          <div
+            class="h-full bg-[#1D7A4E] transition-all duration-300"
+            :style="{ width: `${getTrackProgress(trackStates[track.id])}%` }"
           />
-          <XCircle
-            v-else-if="trackStates[track.id]?.status === 'Failed' || trackStates[track.id]?.status === 'Cancelled'"
-            class="w-4 h-4 text-[#B93838] dark:text-[#F4B4B4]"
-          />
-          <Loader2
-            v-else-if="
-              trackStates[track.id]?.status === 'Downloading' ||
-              trackStates[track.id]?.status === 'Completed'
-            "
-            class="w-4 h-4 text-[#1D7A4E] dark:text-[#7FD1A6] animate-spin"
-          />
-          <Clock v-else class="w-4 h-4 text-[#7D8781] dark:text-[#7E8A84]" />
-
-          <span class="text-description !text-xs sm:!text-sm">
-            {{ getStateLabel(trackStates[track.id]) }}
-          </span>
         </div>
       </li>
     </ul>
