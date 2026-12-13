@@ -4,7 +4,9 @@ import {
   sanitizeName,
   verifyDirectoryPermission,
   ensureSubdirectory,
-  saveBlobToDirectory
+  saveBlobToDirectory,
+  buildExpectedTrackBaseName,
+  listExistingFileBaseNames
 } from '../src/services/fileSystemService'
 
 describe('fileSystemService', () => {
@@ -71,5 +73,39 @@ describe('fileSystemService', () => {
       fileName: 'Artista - Cancion .mp3',
       size: 10
     })
+  })
+
+  it('detecta canciones ya existentes en la carpeta ignorando mayúsculas y temporales', async () => {
+    const fakeEntries = [
+      ['Backstreet Boys - Show Me.mp3', { kind: 'file' }],
+      ['Eagles - Hotel California.m4a', { kind: 'file' }],
+      ['descarga.part', { kind: 'file' }],
+      ['temp.crswap', { kind: 'file' }],
+      ['Subcarpeta', { kind: 'directory' }]
+    ]
+
+    const dirHandle = {
+      async *entries() {
+        for (const entry of fakeEntries) {
+          yield entry
+        }
+      }
+    }
+
+    const existing = await listExistingFileBaseNames(dirHandle)
+
+    expect(
+      existing.has(
+        buildExpectedTrackBaseName({
+          id: '1',
+          artist: 'backstreet boys',
+          title: 'show me'
+        }).toLowerCase()
+      )
+    ).toBe(true)
+    expect(existing.has('eagles - hotel california')).toBe(true)
+    expect(existing.has('descarga')).toBe(false)
+    expect(existing.has('temp')).toBe(false)
+    expect(existing.has('subcarpeta')).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ import DownloadProgressPanel from '../components/downloader/DownloadProgressPane
 const store = useDownloadStore()
 
 const currentStep = computed(() => {
-  if (store.jobId) return 3
+  if (store.hasStartedDownload) return 3
   if (store.collection) return 2
   return 1
 })
@@ -83,7 +83,7 @@ const steps = [
     />
 
     <FolderDestinationCard
-      v-if="store.collection && !store.jobId"
+      v-if="store.collection && !store.hasStartedDownload"
       v-model:folder-name="store.folderName"
       :directory-name="store.directoryDisplayName"
       :can-pick-directory="store.canPickDirectory"
@@ -94,10 +94,11 @@ const steps = [
     />
 
     <DownloadProgressPanel
-      v-if="store.jobId"
+      v-if="store.hasStartedDownload"
       :tracks="store.selectedTracks"
       :track-states="store.trackStates"
       :progress-percent="store.overallProgress"
+      :queue-position="store.queuePosition"
       :current-batch="store.currentBatch"
       :total-batches="store.totalBatches"
       :is-paused-between-batches="store.isPausedBetweenBatches"

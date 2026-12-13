@@ -9,17 +9,23 @@ import {
   startDownloadJob
 } from '../services/spotifyService'
 import {
+  buildExpectedTrackBaseName,
   downloadAsZip,
   ensureSubdirectory,
+  listExistingFileBaseNames,
   pickDestinationDirectory,
   sanitizeName,
   saveBlobToDirectory,
   supportsDirectoryPicker
 } from '../services/fileSystemService'
 import { useSpotifyValidation } from '../composables/useSpotifyValidation'
+import { useWakeLock } from '../composables/useWakeLock'
 
 const HISTORY_STORAGE_KEY = 'spotify_downloader_history'
 const ZIP_BATCH_SIZE = 50
+const LAYER_BATCH_SIZE = 50
+const LAYER_PAUSE_SECONDS = 15
+const MAX_POLL_RETRIES = 6
 
 export const useDownloadStore = defineStore('download', () => {
   const { extractSpotifyUrl } = useSpotifyValidation()
@@ -34,9 +40,16 @@ export const useDownloadStore = defineStore('download', () => {
   const isDownloading = ref(false)
   const isCancelling = ref(false)
   const isSavingFiles = ref(false)
+  const hasStartedDownload = ref(false)
   const jobId = ref(null)
   const jobStatus = ref(null)
   const trackStates = ref({})
+  const currentBatch = ref(1)
+  const totalBatches = ref(1)
+  const isPausedBetweenBatches = ref(false)
+  const batchPauseRemainingSeconds = ref(0)
+  const estimatedRemainingSeconds = ref(0)
+  const queuePosition = ref(0)
   const errorMessage = ref('')
   const successMessage = ref('')
   const statusDetail = ref('')
@@ -76,17 +89,11 @@ export const useDownloadStore = defineStore('download', () => {
     ).length
   })
 
-  const currentBatch = computed(() => jobStatus.value?.currentBatch || 1)
-  const totalBatches = computed(() => jobStatus.value?.totalBatches || 1)
-  const isPausedBetweenBatches = computed(
-    () => Boolean(jobStatus.value?.isPausedBetweenBatches)
-  )
-  const batchPauseRemainingSeconds = computed(
-    () => jobStatus.value?.batchPauseRemainingSeconds || 0
-  )
-  const estimatedRemainingSeconds = computed(
-    () => jobStatus.value?.estimatedRemainingSeconds || 0
-  )
+  const skippedTracksCount = computed(() => {
+    return selectedTracks.value.filter(
+      (track) => trackStates.value[track.id]?.skipped
+    ).length
+  })
 
   async function analyzeLink() {
     const cleanUrl = extractSpotifyUrl(spotifyUrl.value)
@@ -102,6 +109,13 @@ export const useDownloadStore = defineStore('download', () => {
     jobStatus.value = null
     trackStates.value = {}
     isAnalyzing.value = true
+    hasStartedDownload.value = false
+    currentBatch.value = 1
+    totalBatches.value = 1
+    isPausedBetweenBatches.value = false
+    batchPauseRemainingSeconds.value = 0
+    estimatedRemainingSeconds.value = 0
+    queuePosition.value = 0
 
     try {
       const data = await analyzeSpotifyLink(cleanUrl)
@@ -184,100 +198,264 @@ export const useDownloadStore = defineStore('download', () => {
     }
 
     isDownloading.value = true
+    hasStartedDownload.value = true
     isCancelling.value = false
     isSavingFiles.value = false
+    queuePosition.value = 0
+    currentBatch.value = 1
+    totalBatches.value = 1
+    isPausedBetweenBatches.value = false
+    batchPauseRemainingSeconds.value = 0
+    estimatedRemainingSeconds.value = 0
     statusDetail.value = 'Preparando carpeta de destino...'
 
-    let targetSubdir = null
-    if (canPickDirectory.value && directoryHandle.value) {
-      try {
-        targetSubdir = markRaw(
-          await ensureSubdirectory(directoryHandle.value, cleanFolder)
-        )
-      } catch (error) {
-        isDownloading.value = false
-        statusDetail.value = ''
-        errorMessage.value = error.message
-        return
-      }
-    }
-
-    statusDetail.value = 'Preparando las canciones en el servidor...'
-
-    if (!preserveExistingStates) {
-      const initialMap = {}
-      for (const track of tracksToDownload) {
-        initialMap[track.id] = { status: 'Pending', saved: false, error: '' }
-      }
-      trackStates.value = initialMap
-    } else {
-      for (const track of tracksToDownload) {
-        trackStates.value[track.id] = { status: 'Pending', saved: false, error: '' }
-      }
-    }
+    const wakeLock = useWakeLock()
+    await wakeLock.acquireWakeLock()
 
     try {
-      const created = await startDownloadJob(cleanFolder, tracksToDownload)
-      jobId.value = created.jobId
-      jobStatus.value = created
+      let targetSubdir = null
+      if (canPickDirectory.value && directoryHandle.value) {
+        try {
+          targetSubdir = markRaw(
+            await ensureSubdirectory(directoryHandle.value, cleanFolder)
+          )
+        } catch (error) {
+          hasStartedDownload.value = preserveExistingStates
+          errorMessage.value = error.message
+          return
+        }
+      }
 
-      const savedTrackIds = new Set()
+      if (!preserveExistingStates) {
+        const initialMap = {}
+        for (const track of tracksToDownload) {
+          initialMap[track.id] = {
+            status: 'Pending',
+            saved: false,
+            skipped: false,
+            error: ''
+          }
+        }
+        trackStates.value = initialMap
+      } else {
+        for (const track of tracksToDownload) {
+          trackStates.value[track.id] = {
+            status: 'Pending',
+            saved: false,
+            skipped: false,
+            error: ''
+          }
+        }
+      }
+
+      let pendingTracks = tracksToDownload
+      let skippedCount = 0
+
+      if (targetSubdir) {
+        statusDetail.value = 'Revisando canciones ya guardadas en la carpeta...'
+        const existingBaseNames = await listExistingFileBaseNames(targetSubdir)
+
+        if (existingBaseNames.size > 0) {
+          pendingTracks = []
+          for (const track of tracksToDownload) {
+            const expectedBase = buildExpectedTrackBaseName(track).toLowerCase()
+            if (existingBaseNames.has(expectedBase)) {
+              trackStates.value[track.id] = {
+                status: 'Skipped',
+                saved: true,
+                skipped: true,
+                error: ''
+              }
+              skippedCount++
+            } else {
+              pendingTracks.push(track)
+            }
+          }
+        }
+      }
+
+      if (pendingTracks.length === 0) {
+        successMessage.value = `Todas las ${tracksToDownload.length} canciones elegidas ya estaban guardadas en "${directoryDisplayName.value} / ${cleanFolder}".`
+        return
+      }
+
+      if (skippedCount > 0) {
+        statusDetail.value = `Se omitieron ${skippedCount} canciones que ya existían. Descargando ${pendingTracks.length} restantes...`
+      } else {
+        statusDetail.value = 'Preparando las canciones en el servidor...'
+      }
+
+      const layers = chunkArray(pendingTracks, LAYER_BATCH_SIZE)
+      totalBatches.value = layers.length
+
+      const sessionStartMs = Date.now()
+      let totalPauseMsElapsed = 0
+      let newlySavedCount = 0
       let zipBuffer = []
       let zipBatchNumber = 1
       let usedMultiBatchZip = false
 
-      await pollUntilFinished(created.jobId, async (status) => {
-        jobStatus.value = status
-        updateTrackStatusesFromServer(status.tracks || [])
-
-        if (!isCancelling.value) {
-          if (status.isPausedBetweenBatches) {
-            const nextBatch = Math.min(status.totalBatches, status.currentBatch + 1)
-            statusDetail.value = `Pausa de seguridad antes de la capa ${nextBatch} de ${status.totalBatches} (${status.batchPauseRemainingSeconds} seg)...`
-          } else if (status.totalBatches > 1 && status.status === 'Processing') {
-            statusDetail.value = `Descargando capa ${status.currentBatch} de ${status.totalBatches}...`
+      function recalculateEta() {
+        let finishedPending = 0
+        for (const track of pendingTracks) {
+          const st = trackStates.value[track.id]
+          if (
+            st?.saved ||
+            st?.status === 'Completed' ||
+            st?.status === 'Failed' ||
+            st?.status === 'Cancelled'
+          ) {
+            finishedPending++
           }
         }
 
-        for (const item of status.tracks || []) {
-          if (item.status === 'Completed' && !savedTrackIds.has(item.id)) {
-            if (isCancelling.value) continue
+        const remainingPending = pendingTracks.length - finishedPending
+        if (remainingPending <= 0) {
+          estimatedRemainingSeconds.value = 0
+          return
+        }
 
-            savedTrackIds.add(item.id)
-            statusDetail.value = `Guardando: ${item.title}...`
-
-            const fileData = await downloadTrackBlob(
-              created.jobId,
-              item.id,
-              `${item.artist} - ${item.title}`
+        let secondsPerTrack = 10
+        if (finishedPending > 0) {
+          const activeElapsedSec =
+            (Date.now() - sessionStartMs - totalPauseMsElapsed) / 1000
+          if (activeElapsedSec > 1) {
+            secondsPerTrack = Math.min(
+              45,
+              Math.max(2, activeElapsedSec / finishedPending)
             )
-
-            if (targetSubdir) {
-              await saveBlobToDirectory(targetSubdir, fileData.fileName, fileData.blob)
-            } else {
-              zipBuffer.push(fileData)
-              if (zipBuffer.length >= ZIP_BATCH_SIZE) {
-                usedMultiBatchZip = true
-                statusDetail.value = `Creando archivo ZIP (Parte ${zipBatchNumber})...`
-                await downloadAsZip(cleanFolder, zipBuffer, zipBatchNumber)
-                zipBuffer = []
-                zipBatchNumber++
-              }
-            }
-
-            // Liberar espacio temporal en el backend inmediatamente
-            deleteTempTrackFile(created.jobId, item.id).catch(() => {})
-
-            trackStates.value[item.id] = {
-              status: 'Saved',
-              saved: true,
-              error: ''
-            }
           }
         }
-      })
 
-      if (!targetSubdir && zipBuffer.length > 0) {
+        const remainingPausesAfterCurrent = Math.max(
+          0,
+          totalBatches.value -
+            currentBatch.value -
+            (isPausedBetweenBatches.value ? 1 : 0)
+        )
+        const futurePauseSeconds =
+          (isPausedBetweenBatches.value ? batchPauseRemainingSeconds.value : 0) +
+          remainingPausesAfterCurrent * LAYER_PAUSE_SECONDS
+
+        estimatedRemainingSeconds.value = Math.ceil(
+          Math.max(1, remainingPending * secondsPerTrack + futurePauseSeconds)
+        )
+      }
+
+      recalculateEta()
+
+      for (let layerIndex = 0; layerIndex < layers.length; layerIndex++) {
+        if (isCancelling.value) {
+          markRemainingPendingAsCancelled(pendingTracks)
+          break
+        }
+
+        currentBatch.value = layerIndex + 1
+        isPausedBetweenBatches.value = false
+        batchPauseRemainingSeconds.value = 0
+
+        const layerTracks = layers[layerIndex]
+        statusDetail.value =
+          totalBatches.value > 1
+            ? `Iniciando capa ${currentBatch.value} de ${totalBatches.value}...`
+            : 'Preparando las canciones en el servidor...'
+
+        const created = await startDownloadJobWithRetry(cleanFolder, layerTracks)
+        jobId.value = created.jobId
+        jobStatus.value = created
+        queuePosition.value = created.queuePosition || 0
+
+        const savedInLayer = new Set()
+
+        await pollUntilFinished(created.jobId, async (status) => {
+          jobStatus.value = status
+          queuePosition.value = status.queuePosition || 0
+          updateTrackStatusesFromServer(status.tracks || [])
+          recalculateEta()
+
+          if (!isCancelling.value) {
+            if (status.status === 'Queued' && status.queuePosition > 0) {
+              statusDetail.value = `Tu descarga está en fila (turno ${status.queuePosition}). En cuanto se libere el servidor comenzará la capa ${currentBatch.value} de ${totalBatches.value}...`
+            } else if (totalBatches.value > 1 && status.status === 'Processing') {
+              statusDetail.value = `Descargando capa ${currentBatch.value} de ${totalBatches.value}...`
+            } else if (status.status === 'Processing') {
+              statusDetail.value = 'Descargando canciones desde el servidor...'
+            }
+          }
+
+          for (const item of status.tracks || []) {
+            if (item.status === 'Completed' && !savedInLayer.has(item.id)) {
+              if (isCancelling.value) continue
+
+              savedInLayer.add(item.id)
+              statusDetail.value = `Guardando: ${item.title}...`
+
+              const fileData = await downloadTrackBlob(
+                created.jobId,
+                item.id,
+                `${item.artist} - ${item.title}`
+              )
+
+              if (targetSubdir) {
+                await saveBlobToDirectory(targetSubdir, fileData.fileName, fileData.blob)
+              } else {
+                zipBuffer.push(fileData)
+                if (zipBuffer.length >= ZIP_BATCH_SIZE) {
+                  usedMultiBatchZip = true
+                  statusDetail.value = `Creando archivo ZIP (Parte ${zipBatchNumber})...`
+                  await downloadAsZip(cleanFolder, zipBuffer, zipBatchNumber)
+                  zipBuffer = []
+                  zipBatchNumber++
+                }
+              }
+
+              // Liberar espacio temporal en el backend inmediatamente
+              deleteTempTrackFile(created.jobId, item.id).catch(() => {})
+
+              trackStates.value[item.id] = {
+                status: 'Saved',
+                saved: true,
+                skipped: false,
+                error: ''
+              }
+              newlySavedCount++
+              recalculateEta()
+            }
+          }
+        })
+
+        queuePosition.value = 0
+
+        if (isCancelling.value) {
+          markRemainingPendingAsCancelled(pendingTracks)
+          break
+        }
+
+        const hasMoreLayers = layerIndex < layers.length - 1
+        if (hasMoreLayers) {
+          const pauseStartMs = Date.now()
+          isPausedBetweenBatches.value = true
+
+          for (let sec = LAYER_PAUSE_SECONDS; sec > 0; sec--) {
+            if (isCancelling.value) break
+            batchPauseRemainingSeconds.value = sec
+            statusDetail.value = `Pausa de seguridad antes de la capa ${layerIndex + 2} de ${layers.length} (${sec} seg)...`
+            recalculateEta()
+            await wait(1000)
+          }
+
+          isPausedBetweenBatches.value = false
+          batchPauseRemainingSeconds.value = 0
+          totalPauseMsElapsed += Date.now() - pauseStartMs
+
+          if (isCancelling.value) {
+            markRemainingPendingAsCancelled(pendingTracks)
+            break
+          }
+        }
+      }
+
+      if (!targetSubdir && zipBuffer.length > 0 && !isCancelling.value) {
         isSavingFiles.value = true
         const batchArg = usedMultiBatchZip ? zipBatchNumber : null
         statusDetail.value = batchArg
@@ -293,17 +471,22 @@ export const useDownloadStore = defineStore('download', () => {
       if (isCancelling.value || jobStatus.value?.status === 'Cancelled') {
         successMessage.value =
           totalSavedNow > 0
-            ? `Descarga cancelada. Se alcanzaron a guardar ${totalSavedNow} canciones.`
+            ? `Descarga cancelada. Quedaron guardadas ${totalSavedNow} canciones en tu carpeta.`
             : 'Descarga cancelada.'
       } else if (totalSavedNow === 0) {
         errorMessage.value =
           'No se pudo descargar ninguna canción. Verifica que el enlace siga disponible.'
       } else {
-        successMessage.value = targetSubdir
-          ? `¡Listo! Se guardaron ${totalSavedNow} canciones en "${directoryDisplayName.value} / ${cleanFolder}".`
-          : usedMultiBatchZip
+        if (targetSubdir) {
+          successMessage.value =
+            skippedCount > 0
+              ? `¡Listo! Se guardaron ${newlySavedCount} canciones nuevas y se omitieron ${skippedCount} que ya existían en "${directoryDisplayName.value} / ${cleanFolder}".`
+              : `¡Listo! Se guardaron ${totalSavedNow} canciones en "${directoryDisplayName.value} / ${cleanFolder}".`
+        } else {
+          successMessage.value = usedMultiBatchZip
             ? `¡Listo! Se descargaron ${totalSavedNow} canciones en archivos ZIP por partes.`
             : `¡Listo! Se descargó "${cleanFolder}.zip" con ${totalSavedNow} canciones.`
+        }
 
         addToHistory({
           url: spotifyUrl.value.trim(),
@@ -318,18 +501,56 @@ export const useDownloadStore = defineStore('download', () => {
     } catch (error) {
       errorMessage.value = error.message
     } finally {
+      await wakeLock.releaseWakeLock()
       isDownloading.value = false
       isCancelling.value = false
       isSavingFiles.value = false
+      isPausedBetweenBatches.value = false
+      batchPauseRemainingSeconds.value = 0
+      estimatedRemainingSeconds.value = 0
+      queuePosition.value = 0
       statusDetail.value = ''
     }
   }
 
+  async function startDownloadJobWithRetry(cleanFolder, tracks) {
+    const maxAttempts = 3
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await startDownloadJob(cleanFolder, tracks)
+      } catch (error) {
+        if (isCancelling.value || attempt >= maxAttempts) {
+          throw error
+        }
+        statusDetail.value = `Reconectando con el servidor para continuar (intento ${attempt} de ${maxAttempts})...`
+        await wait(4000)
+      }
+    }
+  }
+
+  function markRemainingPendingAsCancelled(tracks) {
+    for (const track of tracks) {
+      const current = trackStates.value[track.id]
+      if (!current || current.status === 'Pending' || current.status === 'Downloading') {
+        trackStates.value[track.id] = {
+          status: 'Cancelled',
+          saved: false,
+          skipped: false,
+          error: ''
+        }
+      }
+    }
+  }
+
   async function cancelDownload() {
-    if (!jobId.value || !isDownloading.value || isCancelling.value) return
+    if (!isDownloading.value || isCancelling.value) return
 
     isCancelling.value = true
     statusDetail.value = 'Cancelando descarga...'
+
+    if (!jobId.value || isPausedBetweenBatches.value) {
+      return
+    }
 
     try {
       const updated = await cancelDownloadJob(jobId.value)
@@ -348,12 +569,30 @@ export const useDownloadStore = defineStore('download', () => {
       'Cancelled'
     ])
 
-    while (true) {
-      const status = await getDownloadJobStatus(currentJobId)
-      await onTick(status)
+    let consecutiveErrors = 0
 
-      if (terminalStatuses.has(status.status) || isCancelling.value) {
-        break
+    while (true) {
+      try {
+        const status = await getDownloadJobStatus(currentJobId)
+        consecutiveErrors = 0
+        await onTick(status)
+
+        if (terminalStatuses.has(status.status) || isCancelling.value) {
+          break
+        }
+      } catch (error) {
+        if (isCancelling.value) {
+          break
+        }
+
+        consecutiveErrors++
+        if (consecutiveErrors > MAX_POLL_RETRIES) {
+          throw error
+        }
+
+        statusDetail.value = `Reconectando con el servidor (intento ${consecutiveErrors} de ${MAX_POLL_RETRIES})...`
+        await wait(3000)
+        continue
       }
 
       await wait(1500)
@@ -368,6 +607,7 @@ export const useDownloadStore = defineStore('download', () => {
       trackStates.value[item.id] = {
         status: item.status,
         saved: false,
+        skipped: false,
         error: item.errorMessage || ''
       }
     }
@@ -378,9 +618,16 @@ export const useDownloadStore = defineStore('download', () => {
     collection.value = null
     selectedTrackIds.value = []
     folderName.value = ''
+    hasStartedDownload.value = false
     jobId.value = null
     jobStatus.value = null
     trackStates.value = {}
+    currentBatch.value = 1
+    totalBatches.value = 1
+    isPausedBetweenBatches.value = false
+    batchPauseRemainingSeconds.value = 0
+    estimatedRemainingSeconds.value = 0
+    queuePosition.value = 0
     isCancelling.value = false
     errorMessage.value = ''
     successMessage.value = ''
@@ -416,16 +663,19 @@ export const useDownloadStore = defineStore('download', () => {
     isDownloading,
     isCancelling,
     isSavingFiles,
+    hasStartedDownload,
     jobId,
     jobStatus,
     trackStates,
     overallProgress,
     failedTracksCount,
+    skippedTracksCount,
     currentBatch,
     totalBatches,
     isPausedBetweenBatches,
     batchPauseRemainingSeconds,
     estimatedRemainingSeconds,
+    queuePosition,
     errorMessage,
     successMessage,
     statusDetail,
@@ -455,6 +705,14 @@ function loadHistoryFromStorage() {
 
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function chunkArray(items, chunkSize) {
+  const chunks = []
+  for (let i = 0; i < items.length; i += chunkSize) {
+    chunks.push(items.slice(i, i + chunkSize))
+  }
+  return chunks
 }
 
 function deduplicateTracks(tracks) {

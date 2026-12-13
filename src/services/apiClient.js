@@ -13,7 +13,7 @@ apiClient.interceptors.response.use(
     if (!error.response) {
       return Promise.reject(
         new Error(
-          'No pudimos conectarnos con el servidor local. Verifica que el backend esté encendido.'
+          'No pudimos conectarnos con el servidor en este momento. Si estuvo inactivo, puede tardar unos segundos en despertar; inténtalo de nuevo.'
         )
       )
     }

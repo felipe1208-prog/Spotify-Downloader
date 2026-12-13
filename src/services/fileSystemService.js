@@ -56,6 +56,53 @@ export function sanitizeName(name, fallback = 'Mi Musica') {
 }
 
 /**
+ * Quita la última extensión de un nombre de archivo para comparar canciones ya guardadas.
+ */
+export function stripFileExtension(fileName) {
+  const clean = (fileName || '').trim()
+  const lastDot = clean.lastIndexOf('.')
+  if (lastDot <= 0) {
+    return clean
+  }
+  return clean.slice(0, lastDot).trim()
+}
+
+/**
+ * Genera el nombre base esperado de un archivo de canción (sin extensión).
+ */
+export function buildExpectedTrackBaseName(track) {
+  return sanitizeName(`${track?.artist || ''} - ${track?.title || ''}`, track?.id || 'cancion')
+}
+
+/**
+ * Lista los nombres base (en minúsculas y sin extensión) de archivos ya existentes en la carpeta.
+ */
+export async function listExistingFileBaseNames(dirHandle) {
+  const rawDir = toRaw(dirHandle)
+  const existing = new Set()
+
+  if (!rawDir || typeof rawDir.entries !== 'function') {
+    return existing
+  }
+
+  for await (const [name, entry] of rawDir.entries()) {
+    if (!entry || entry.kind !== 'file') continue
+
+    const lowerName = (name || '').toLowerCase()
+    if (lowerName.endsWith('.crswap') || lowerName.endsWith('.part')) {
+      continue
+    }
+
+    const baseName = stripFileExtension(name).toLowerCase()
+    if (baseName) {
+      existing.add(baseName)
+    }
+  }
+
+  return existing
+}
+
+/**
  * Verifica y solicita permisos de escritura sobre un handle nativo de carpeta.
  */
 export async function verifyDirectoryPermission(dirHandle) {

@@ -16,6 +16,10 @@ const props = defineProps({
     type: Number,
     default: 0
   },
+  queuePosition: {
+    type: Number,
+    default: 0
+  },
   currentBatch: {
     type: Number,
     default: 1
@@ -72,6 +76,7 @@ const batchLabel = computed(() => {
 
 function getStateLabel(state) {
   if (!state) return 'En espera'
+  if (state.skipped) return 'Ya existía'
   if (state.saved) return 'Guardada'
   if (state.status === 'Downloading') return 'Descargando...'
   if (state.status === 'Completed') return 'Lista para guardar'
@@ -86,6 +91,12 @@ function getStateLabel(state) {
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div class="space-y-0.5">
         <h2 class="title-secondary">Progreso de descarga</h2>
+        <p
+          v-if="isDownloading && queuePosition > 0"
+          class="text-description !text-xs sm:!text-sm font-medium"
+        >
+          En fila en el servidor (turno {{ queuePosition }})
+        </p>
         <p v-if="isDownloading && batchLabel" class="text-description !text-xs sm:!text-sm font-medium">
           {{ batchLabel }}
         </p>
