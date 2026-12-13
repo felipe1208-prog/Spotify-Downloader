@@ -1,0 +1,22 @@
+# Dependencias y compilación
+node_modules/
+dist/
+dev-dist/
+.vite/
+
+# Variables de entorno locales
+.env
+.env.local
+.env.*.local
+
+# Logs y archivos temporales
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Editores y sistema operativo
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

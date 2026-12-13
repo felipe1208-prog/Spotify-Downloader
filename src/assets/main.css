@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+    scrollbar-width: thin;
+    scrollbar-color: #C7C2B6 #F1EFE9;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    scrollbar-color: #39444E #161B20;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: #F8F7F4;
+    color: #1F2421;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .dark body {
+    background-color: #121619;
+    color: #EDEFEB;
+  }
+
+  /* Scrollbars adaptados a tema claro y oscuro */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #C7C2B6 #F1EFE9;
+  }
+
+  .dark * {
+    scrollbar-color: #39444E #161B20;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #F1EFE9;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: #C7C2B6;
+    border-radius: 9999px;
+    border: 2px solid #F1EFE9;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #A8A295;
+  }
+
+  .dark ::-webkit-scrollbar-track {
+    background: #161B20;
+  }
+
+  .dark ::-webkit-scrollbar-thumb {
+    background-color: #39444E;
+    border: 2px solid #161B20;
+  }
+
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background-color: #4E5C69;
+  }
+}
+
+/* =========================================================
+   Sistema de diseño estricto (RULES.md)
+   - 2 estilos de títulos: .title-primary, .title-secondary
+   - 2 estilos de botones: .btn-primary, .btn-secondary
+   - 1 estilo de descripción: .text-description
+   - Prohibido: font-mono, neones, glows
+   ========================================================= */
+
+@layer components {
+  .title-primary {
+    @apply text-2xl sm:text-3xl font-bold tracking-tight text-[#1F2421] dark:text-[#EDEFEB];
+  }
+
+  .title-secondary {
+    @apply text-lg sm:text-xl font-semibold tracking-tight text-[#1F2421] dark:text-[#EDEFEB];
+  }
+
+  .text-description {
+    @apply text-sm sm:text-base font-normal text-[#56615B] dark:text-[#A4B0AA] leading-relaxed;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 py-2.5 rounded-xl font-semibold text-sm sm:text-base text-white bg-[#1D7A4E] hover:bg-[#17633F] active:bg-[#135234] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2.5 rounded-xl font-medium text-sm sm:text-base text-[#1F2421] dark:text-[#EDEFEB] bg-[#EFECE6] dark:bg-[#252D33] border border-[#D8D4CA] dark:border-[#343E46] hover:bg-[#E5E1D8] dark:hover:bg-[#2E383F] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .surface-card {
+    @apply bg-white dark:bg-[#1B2126] border border-[#E6E2D8] dark:border-[#2C353C] rounded-2xl p-5 sm:p-6 shadow-sm transition-colors;
+  }
+
+  .input-field {
+    @apply w-full min-h-12 px-4 py-3 rounded-xl text-base bg-[#F8F7F4] dark:bg-[#121619] text-[#1F2421] dark:text-[#EDEFEB] border border-[#D8D4CA] dark:border-[#343E46] placeholder:text-[#7D8781] dark:placeholder:text-[#7E8A84] focus:outline-none focus:border-[#1D7A4E] dark:focus:border-[#3FA372] transition-colors;
+  }
+}
