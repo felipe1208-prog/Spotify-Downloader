@@ -76,6 +76,18 @@ export const useDownloadStore = defineStore('download', () => {
     ).length
   })
 
+  const currentBatch = computed(() => jobStatus.value?.currentBatch || 1)
+  const totalBatches = computed(() => jobStatus.value?.totalBatches || 1)
+  const isPausedBetweenBatches = computed(
+    () => Boolean(jobStatus.value?.isPausedBetweenBatches)
+  )
+  const batchPauseRemainingSeconds = computed(
+    () => jobStatus.value?.batchPauseRemainingSeconds || 0
+  )
+  const estimatedRemainingSeconds = computed(
+    () => jobStatus.value?.estimatedRemainingSeconds || 0
+  )
+
   async function analyzeLink() {
     const cleanUrl = extractSpotifyUrl(spotifyUrl.value)
     spotifyUrl.value = cleanUrl
@@ -217,6 +229,15 @@ export const useDownloadStore = defineStore('download', () => {
       await pollUntilFinished(created.jobId, async (status) => {
         jobStatus.value = status
         updateTrackStatusesFromServer(status.tracks || [])
+
+        if (!isCancelling.value) {
+          if (status.isPausedBetweenBatches) {
+            const nextBatch = Math.min(status.totalBatches, status.currentBatch + 1)
+            statusDetail.value = `Pausa de seguridad antes de la capa ${nextBatch} de ${status.totalBatches} (${status.batchPauseRemainingSeconds} seg)...`
+          } else if (status.totalBatches > 1 && status.status === 'Processing') {
+            statusDetail.value = `Descargando capa ${status.currentBatch} de ${status.totalBatches}...`
+          }
+        }
 
         for (const item of status.tracks || []) {
           if (item.status === 'Completed' && !savedTrackIds.has(item.id)) {
@@ -400,6 +421,11 @@ export const useDownloadStore = defineStore('download', () => {
     trackStates,
     overallProgress,
     failedTracksCount,
+    currentBatch,
+    totalBatches,
+    isPausedBetweenBatches,
+    batchPauseRemainingSeconds,
+    estimatedRemainingSeconds,
     errorMessage,
     successMessage,
     statusDetail,

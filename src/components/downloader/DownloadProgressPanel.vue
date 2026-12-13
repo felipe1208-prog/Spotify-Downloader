@@ -1,7 +1,9 @@
 <script setup>
+import { computed } from 'vue'
 import { CheckCircle2, Clock, Loader2, RefreshCw, RotateCcw, StopCircle, XCircle } from 'lucide-vue-next'
+import { useSpotifyValidation } from '../../composables/useSpotifyValidation'
 
-defineProps({
+const props = defineProps({
   tracks: {
     type: Array,
     required: true
@@ -11,6 +13,26 @@ defineProps({
     required: true
   },
   progressPercent: {
+    type: Number,
+    default: 0
+  },
+  currentBatch: {
+    type: Number,
+    default: 1
+  },
+  totalBatches: {
+    type: Number,
+    default: 1
+  },
+  isPausedBetweenBatches: {
+    type: Boolean,
+    default: false
+  },
+  batchPauseRemainingSeconds: {
+    type: Number,
+    default: 0
+  },
+  estimatedRemainingSeconds: {
     type: Number,
     default: 0
   },
@@ -34,6 +56,20 @@ defineProps({
 
 const emit = defineEmits(['reset', 'cancel', 'retry-failed'])
 
+const { formatEstimatedTime } = useSpotifyValidation()
+
+const formattedEta = computed(() =>
+  formatEstimatedTime(props.estimatedRemainingSeconds)
+)
+
+const batchLabel = computed(() => {
+  if (props.totalBatches <= 1) return ''
+  if (props.isPausedBetweenBatches) {
+    return `Pausa de seguridad entre capas (${props.batchPauseRemainingSeconds} seg)`
+  }
+  return `Capa ${props.currentBatch} de ${props.totalBatches}`
+})
+
 function getStateLabel(state) {
   if (!state) return 'En espera'
   if (state.saved) return 'Guardada'
@@ -48,8 +84,24 @@ function getStateLabel(state) {
 <template>
   <section class="surface-card space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-      <h2 class="title-secondary">Progreso de descarga</h2>
-      <span class="text-description tabular-nums font-semibold">{{ progressPercent }}% completado</span>
+      <div class="space-y-0.5">
+        <h2 class="title-secondary">Progreso de descarga</h2>
+        <p v-if="isDownloading && batchLabel" class="text-description !text-xs sm:!text-sm font-medium">
+          {{ batchLabel }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
+        <span class="text-description tabular-nums font-semibold">
+          {{ progressPercent }}% completado
+        </span>
+        <span
+          v-if="isDownloading && formattedEta"
+          class="text-description tabular-nums !text-xs sm:!text-sm"
+        >
+          Tiempo estimado: {{ formattedEta }}
+        </span>
+      </div>
     </div>
 
     <div class="w-full h-3 rounded-full bg-[#EFECE6] dark:bg-[#252D33] overflow-hidden">

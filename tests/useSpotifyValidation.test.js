@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { useSpotifyValidation } from '../src/composables/useSpotifyValidation'
 
 describe('useSpotifyValidation', () => {
-  const { extractSpotifyUrl, validateSpotifyUrl, formatDuration } =
-    useSpotifyValidation()
+  const {
+    extractSpotifyUrl,
+    validateSpotifyUrl,
+    formatDuration,
+    formatEstimatedTime
+  } = useSpotifyValidation()
 
   it('extrae la URL limpia cuando se pega con texto adicional', () => {
     const raw =
@@ -51,5 +55,12 @@ describe('useSpotifyValidation', () => {
     expect(formatDuration(-500)).toBe('0:00')
     expect(formatDuration(190000)).toBe('3:10')
     expect(formatDuration(65000)).toBe('1:05')
+  })
+
+  it('formatea el tiempo estimado en español legible', () => {
+    expect(formatEstimatedTime(0)).toBe('')
+    expect(formatEstimatedTime(45)).toBe('~45 seg')
+    expect(formatEstimatedTime(500)).toBe('~8 min 20 seg')
+    expect(formatEstimatedTime(4320)).toBe('~1 h 12 min')
   })
 })

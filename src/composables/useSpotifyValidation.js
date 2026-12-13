@@ -72,9 +72,36 @@ export function useSpotifyValidation() {
     return `${minutes}:${String(seconds).padStart(2, '0')}`
   }
 
+  function formatEstimatedTime(totalSeconds) {
+    if (!totalSeconds || totalSeconds <= 0) {
+      return ''
+    }
+
+    const rounded = Math.ceil(totalSeconds)
+    if (rounded < 60) {
+      return `~${rounded} seg`
+    }
+
+    const totalMinutes = Math.floor(rounded / 60)
+    const remainingSeconds = rounded % 60
+
+    if (totalMinutes < 60) {
+      return remainingSeconds > 0
+        ? `~${totalMinutes} min ${remainingSeconds} seg`
+        : `~${totalMinutes} min`
+    }
+
+    const hours = Math.floor(totalMinutes / 60)
+    const remainingMinutes = totalMinutes % 60
+    return remainingMinutes > 0
+      ? `~${hours} h ${remainingMinutes} min`
+      : `~${hours} h`
+  }
+
   return {
     extractSpotifyUrl,
     validateSpotifyUrl,
-    formatDuration
+    formatDuration,
+    formatEstimatedTime
   }
 }
