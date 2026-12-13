@@ -33,13 +33,13 @@ const steps = [
       </div>
 
       <ol
-        class="grid grid-cols-3 gap-2 pt-1"
+        class="grid grid-cols-3 gap-1.5 sm:gap-2.5 pt-1"
         aria-label="Progreso de pasos"
       >
         <li
           v-for="step in steps"
           :key="step.number"
-          class="flex items-center gap-2 px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors"
+          class="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-xl border text-xs sm:text-sm font-medium transition-colors"
           :class="
             currentStep >= step.number
               ? 'bg-[#E3F1EA] border-[#B6DEC9] text-[#145A38] dark:bg-[#192F24] dark:border-[#2B533F] dark:text-[#98DFBA]'

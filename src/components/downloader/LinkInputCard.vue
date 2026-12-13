@@ -86,7 +86,7 @@ function handleClear() {
 
         <button
           type="button"
-          class="btn-secondary shrink-0"
+          class="btn-secondary w-full sm:w-auto shrink-0"
           :disabled="disabled || isLoading"
           @click="handlePaste"
         >
@@ -99,10 +99,10 @@ function handleClear() {
         {{ localError }}
       </p>
 
-      <div class="flex flex-wrap items-center gap-2.5 pt-1">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
         <button
           type="submit"
-          class="btn-primary flex-1 sm:flex-none"
+          class="btn-primary w-full sm:w-auto"
           :disabled="disabled || isLoading"
         >
           <Search class="w-4 h-4" />
@@ -112,7 +112,7 @@ function handleClear() {
         <button
           v-if="modelValue"
           type="button"
-          class="btn-secondary"
+          class="btn-secondary w-full sm:w-auto"
           :disabled="disabled || isLoading"
           @click="handleClear"
         >

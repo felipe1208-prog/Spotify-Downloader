@@ -38,7 +38,7 @@ function formatDate(isoString) {
       <button
         v-if="store.history.length > 0"
         type="button"
-        class="btn-secondary shrink-0"
+        class="btn-secondary w-full sm:w-auto shrink-0"
         @click="store.clearHistory()"
       >
         <Trash2 class="w-4 h-4" />
@@ -89,7 +89,7 @@ function formatDate(isoString) {
 
         <button
           type="button"
-          class="btn-secondary shrink-0"
+          class="btn-secondary w-full sm:w-auto shrink-0"
           @click="openInDownloader(item.url)"
         >
           <span>Volver a abrir</span>

@@ -105,11 +105,11 @@ function getStateLabel(state) {
       </li>
     </ul>
 
-    <div class="flex flex-wrap items-center gap-2.5 pt-1">
+    <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
       <button
         v-if="isDownloading"
         type="button"
-        class="btn-secondary"
+        class="btn-secondary w-full sm:w-auto"
         :disabled="isCancelling"
         @click="emit('cancel')"
       >
@@ -121,14 +121,14 @@ function getStateLabel(state) {
         <button
           v-if="failedCount > 0"
           type="button"
-          class="btn-primary"
+          class="btn-primary w-full sm:w-auto"
           @click="emit('retry-failed')"
         >
           <RefreshCw class="w-4 h-4" />
           <span>Reintentar fallidas ({{ failedCount }})</span>
         </button>
 
-        <button type="button" class="btn-secondary" @click="emit('reset')">
+        <button type="button" class="btn-secondary w-full sm:w-auto" @click="emit('reset')">
           <RotateCcw class="w-4 h-4" />
           <span>Hacer otra descarga</span>
         </button>

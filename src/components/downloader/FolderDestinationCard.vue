@@ -82,7 +82,7 @@ const cleanFolderPreview = computed(() =>
 
         <button
           type="button"
-          class="btn-secondary shrink-0"
+          class="btn-secondary w-full sm:w-auto shrink-0"
           :disabled="isDownloading"
           @click="emit('pick-directory')"
         >

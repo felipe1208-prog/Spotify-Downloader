@@ -95,22 +95,22 @@ function normalizeText(value) {
 
 <template>
   <section class="surface-card space-y-5">
-    <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+    <div class="flex flex-col sm:flex-row gap-3.5 sm:gap-4 items-start sm:items-center">
       <img
         v-if="collection.coverUrl"
         :src="collection.coverUrl"
         :alt="collection.title"
-        class="w-24 h-24 rounded-xl object-cover border border-[#E6E2D8] dark:border-[#2C353C] shrink-0"
+        class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl object-cover border border-[#E6E2D8] dark:border-[#2C353C] shrink-0"
       />
       <div
         v-else
-        class="w-24 h-24 rounded-xl bg-[#EFECE6] dark:bg-[#252D33] flex items-center justify-center shrink-0"
+        class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-[#EFECE6] dark:bg-[#252D33] flex items-center justify-center shrink-0"
       >
         <Disc3 class="w-8 h-8 text-[#56615B] dark:text-[#A4B0AA]" />
       </div>
 
-      <div class="space-y-1 min-w-0 flex-1">
-        <h2 class="title-secondary truncate">Paso 2: {{ collection.title }}</h2>
+      <div class="space-y-1 min-w-0 flex-1 w-full">
+        <h2 class="title-secondary break-words">Paso 2: {{ collection.title }}</h2>
         <p class="text-description">
           {{
             collection.type === 'playlist'
@@ -134,24 +134,24 @@ function normalizeText(value) {
       message="Esta playlist es grande y se mostraron las primeras 100 canciones (límite de la vista pública de Spotify). Al agregar credenciales de Spotify en el servidor se cargará completa."
     />
 
-    <div v-if="totalTracks > 1" class="flex flex-wrap items-center gap-2.5">
+    <div v-if="totalTracks > 1" class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
       <button
         type="button"
-        class="btn-secondary"
+        class="btn-secondary w-full sm:w-auto"
         :disabled="disabled || allSelected"
         @click="emit('select-all')"
       >
-        <CheckSquare class="w-4 h-4" />
+        <CheckSquare class="w-4 h-4 shrink-0" />
         <span>Seleccionar todas</span>
       </button>
 
       <button
         type="button"
-        class="btn-secondary"
+        class="btn-secondary w-full sm:w-auto"
         :disabled="disabled || selectedIds.length === 0"
         @click="emit('deselect-all')"
       >
-        <Square class="w-4 h-4" />
+        <Square class="w-4 h-4 shrink-0" />
         <span>Quitar selección</span>
       </button>
     </div>
@@ -192,11 +192,11 @@ function normalizeText(value) {
 
     <ul
       v-else
-      class="divide-y divide-[#E6E2D8] dark:divide-[#2C353C] max-h-96 overflow-y-auto rounded-xl border border-[#E6E2D8] dark:border-[#2C353C]"
+      class="divide-y divide-[#E6E2D8] dark:divide-[#2C353C] max-h-[55vh] sm:max-h-96 overflow-y-auto rounded-xl border border-[#E6E2D8] dark:border-[#2C353C]"
     >
       <li v-for="entry in visibleTracks" :key="entry.track.id">
         <label
-          class="flex items-center gap-3.5 px-4 py-3 cursor-pointer hover:bg-[#F8F7F4] dark:hover:bg-[#21282E] transition-colors"
+          class="flex items-center gap-2.5 sm:gap-3.5 px-3 sm:px-4 py-3 cursor-pointer hover:bg-[#F8F7F4] dark:hover:bg-[#21282E] transition-colors"
           :class="{ 'opacity-60 cursor-not-allowed': disabled }"
         >
           <input
@@ -207,7 +207,7 @@ function normalizeText(value) {
             @change="emit('toggle', entry.track.id)"
           />
 
-          <span class="text-sm tabular-nums text-[#7D8781] dark:text-[#7E8A84] w-7 text-right shrink-0">
+          <span class="text-xs sm:text-sm tabular-nums text-[#7D8781] dark:text-[#7E8A84] w-5 sm:w-7 text-right shrink-0">
             {{ entry.originalIndex }}
           </span>
 
@@ -228,7 +228,7 @@ function normalizeText(value) {
     </ul>
 
     <div v-if="remainingCount > 0" class="flex justify-center">
-      <button type="button" class="btn-secondary" @click="showMoreTracks">
+      <button type="button" class="btn-secondary w-full sm:w-auto" @click="showMoreTracks">
         Mostrar {{ Math.min(50, remainingCount) }} más ({{ remainingCount }} restantes)
       </button>
     </div>

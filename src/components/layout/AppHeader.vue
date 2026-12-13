@@ -17,22 +17,45 @@ const navLinks = [
   <header
     class="sticky top-0 z-20 bg-[#F8F7F4]/95 dark:bg-[#121619]/95 backdrop-blur border-b border-[#E6E2D8] dark:border-[#2C353C]"
   >
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <RouterLink to="/" class="flex items-center gap-2.5 text-[#1F2421] dark:text-[#EDEFEB]">
-        <span
-          class="w-9 h-9 rounded-xl bg-[#1D7A4E] text-white flex items-center justify-center shrink-0"
+    <div
+      class="max-w-4xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-0 sm:h-16 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <RouterLink
+          to="/"
+          class="flex items-center gap-2.5 min-w-0 text-[#1F2421] dark:text-[#EDEFEB]"
         >
-          <Music class="w-5 h-5" />
-        </span>
-        <span class="font-bold text-base sm:text-lg tracking-tight">Descargador Pendrives</span>
-      </RouterLink>
+          <span
+            class="w-9 h-9 rounded-xl bg-[#1D7A4E] text-white flex items-center justify-center shrink-0"
+          >
+            <Music class="w-5 h-5" />
+          </span>
+          <span class="font-bold text-base sm:text-lg tracking-tight truncate">
+            Descargador Pendrives
+          </span>
+        </RouterLink>
 
-      <nav class="flex items-center gap-1.5 sm:gap-2" aria-label="Navegación principal">
+        <button
+          type="button"
+          class="btn-secondary !min-h-10 !px-3 sm:hidden shrink-0"
+          :aria-label="themeStore.isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+          @click="themeStore.toggleTheme()"
+        >
+          <Sun v-if="themeStore.isDark" class="w-4 h-4" />
+          <Moon v-else class="w-4 h-4" />
+          <span>{{ themeStore.isDark ? 'Claro' : 'Oscuro' }}</span>
+        </button>
+      </div>
+
+      <nav
+        class="grid grid-cols-3 sm:flex sm:items-center gap-1.5 sm:gap-2"
+        aria-label="Navegación principal"
+      >
         <RouterLink
           v-for="item in navLinks"
           :key="item.to"
           :to="item.to"
-          class="inline-flex items-center gap-1.5 min-h-10 px-3 py-2 rounded-xl text-sm font-medium transition-colors"
+          class="inline-flex items-center justify-center gap-1.5 min-h-10 px-2.5 sm:px-3 py-2 rounded-xl text-sm font-medium transition-colors"
           :class="
             route.path === item.to
               ? 'bg-[#E3F1EA] text-[#145A38] dark:bg-[#1D3529] dark:text-[#7FD1A6]'
@@ -45,13 +68,13 @@ const navLinks = [
 
         <button
           type="button"
-          class="btn-secondary !min-h-10 !px-3"
+          class="btn-secondary !min-h-10 !px-3 hidden sm:inline-flex"
           :aria-label="themeStore.isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
           @click="themeStore.toggleTheme()"
         >
           <Sun v-if="themeStore.isDark" class="w-4 h-4" />
           <Moon v-else class="w-4 h-4" />
-          <span class="hidden sm:inline">{{ themeStore.isDark ? 'Claro' : 'Oscuro' }}</span>
+          <span>{{ themeStore.isDark ? 'Claro' : 'Oscuro' }}</span>
         </button>
       </nav>
     </div>

@@ -103,7 +103,7 @@
   }
 
   .surface-card {
-    @apply bg-white dark:bg-[#1B2126] border border-[#E6E2D8] dark:border-[#2C353C] rounded-2xl p-5 sm:p-6 shadow-sm transition-colors;
+    @apply bg-white dark:bg-[#1B2126] border border-[#E6E2D8] dark:border-[#2C353C] rounded-2xl p-4 sm:p-6 shadow-sm transition-colors;
   }
 
   .input-field {
